@@ -1,0 +1,103 @@
+# Chess AI Project Configuration
+# All paths, model hyperparameters, training settings, Stockfish, and bot options.
+
+paths:
+  # Local workspace paths (relative to repo root)
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  data_opponent: "data/opponent"
+  checkpoints: "checkpoints"
+  logs: "logs"
+
+  # Google Drive base directory when mounted in Colab (/content/drive/MyDrive/chess-ai)
+  # or Kaggle (/kaggle/working/chess-ai)
+  drive_root: "/content/drive/MyDrive/chess-ai"
+  use_drive: true
+
+data:
+  # Filtering criteria for training games
+  min_elo: 2200
+  min_time_control_seconds: 180  # 3+0 minimum (exclude bullet)
+  min_moves: 10                  # Skip games shorter than 10 full moves (20 plies)
+  require_normal_termination: true
+
+  # Opening randomization to reduce opening overfitting
+  skip_opening_plies_prob: 0.25
+  max_skip_plies: 5
+
+  # Sharding & splits (split by GAME to prevent data leakage)
+  shard_size: 500000             # 500k positions per shard
+  split_ratios:
+    train: 0.98
+    val: 0.01
+    test: 0.01
+
+  # Dataset scale targets
+  tiny_set_positions: 1000000    # 1M positions for pipeline verification
+  full_set_positions: 25000000   # 25M positions for full training
+
+encoding:
+  # 8x8x18: 12 piece planes + 1 side-to-move + 4 castling rights + 1 en passant square
+  num_planes: 18
+  board_size: 8
+
+model:
+  architecture: "transformer"    # "transformer" or "resnet"
+  size: "10M"                    # "10M", "25M", or "50M"
+  dropout: 0.1
+
+training:
+  seed: 42
+  batch_size: 256
+  grad_accum_steps: 4            # Effective batch size = 1024
+  learning_rate: 3.0e-4
+  min_lr: 1.0e-5
+  weight_decay: 0.01
+  warmup_steps: 1000
+  max_steps: 50000
+  mixed_precision: "fp16"        # "fp16", "bf16", or "no"
+  grad_clip: 1.0
+  num_workers: 2
+
+  # Checkpointing & evaluation
+  checkpoint_interval_minutes: 15
+  checkpoint_interval_steps: 1000
+  eval_interval_steps: 1000
+  val_max_batches: 100
+
+stockfish:
+  # Path to Stockfish binary (auto-detected if null)
+  path: null
+  threads: 2
+  hash_mb: 128
+  eval_depth: 8
+  uci_elo_levels: [1400, 1600, 1800, 2000, 2200]
+  eval_games_per_level: 20
+  eval_movetime_ms: 100
+
+engine:
+  # Hybrid neural policy + Stockfish verification
+  top_k: 5                       # Top-K legal policy moves to evaluate with Stockfish
+  search_depth: 8                # Shallow Stockfish depth (6-12)
+  alpha: 0.5                     # Weight: 0.0 = pure Stockfish, 1.0 = pure neural policy
+  noise_cp: 0.0                  # Optional Gaussian eval noise (centipawns) for strength tuning
+  temperature: 1.0               # Policy softmax temperature
+  target_elo: 2200
+  use_opening_book_bias: false   # Steer toward opponent's weak openings if true
+  opening_book_bias_weight: 0.15
+
+opponent:
+  chesscom_username: ""
+  lichess_username: ""
+  blunder_threshold_cp: 200
+  max_opening_moves: 8
+  user_agent: "ChessAI-OpponentPrep/1.0 (contact: github.com/varunkumar898/chess-model-)"
+
+lichess_bot:
+  token_env_var: "LICHESS_API_TOKEN"
+  accept_variants: ["standard"]
+  accept_time_controls: ["blitz", "rapid", "classical"]
+  accept_rated: true
+  accept_casual: true
+  max_concurrent_games: 1
+  log_pgn_dir: "logs/match_pgns"

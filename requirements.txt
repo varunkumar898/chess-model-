@@ -1,0 +1,19 @@
+# Core ML & Chess
+torch>=2.1.0
+numpy>=1.24.0
+python-chess>=1.10.0
+
+# Data streaming & storage
+zstandard>=0.22.0
+pyarrow>=14.0.0
+pandas>=2.0.0
+
+# Config, API & Utilities
+pyyaml>=6.0.1
+requests>=2.31.0
+tqdm>=4.66.0
+scipy>=1.11.0
+matplotlib>=3.8.0
+
+# Testing
+pytest>=7.4.0
