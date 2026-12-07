@@ -162,9 +162,35 @@ def assign_game_split(
 
 
 @contextmanager
-def open_pgn_stream(path: str | Path) -> Iterator[io.TextIOBase]:
-    """Stream-open a .pgn, .pgn.zst, or .zip PGN file without full decompression."""
-    path = Path(path)
+def open_pgn_stream(path_or_url: str | Path) -> Iterator[io.TextIOBase]:
+    """Stream-open a .pgn, .pgn.zst, or .zip from local disk or HTTP(S) URL."""
+    raw_str = str(path_or_url)
+    if raw_str.startswith(("http://", "https://")):
+        headers = {"User-Agent": "ChessAI-DataPipeline/1.0"}
+        with requests.get(raw_str, stream=True, headers=headers, timeout=60) as resp:
+            resp.raise_for_status()
+            resp.raw.decode_content = True
+            if raw_str.lower().endswith(".zst"):
+                dctx = zstd.ZstdDecompressor()
+                with dctx.stream_reader(resp.raw) as reader:
+                    text_stream = io.TextIOWrapper(
+                        reader, encoding="utf-8", errors="replace"
+                    )
+                    try:
+                        yield text_stream
+                    finally:
+                        text_stream.detach()
+            else:
+                text_stream = io.TextIOWrapper(
+                    resp.raw, encoding="utf-8", errors="replace"
+                )
+                try:
+                    yield text_stream
+                finally:
+                    text_stream.detach()
+        return
+
+    path = Path(path_or_url)
     suffix = path.suffix.lower()
 
     if suffix == ".zst":
